@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f3d4a">
+  <title>Smart Inventory Manager — إدارة المخزون</title>
+  <link rel="icon" href="/img/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/app.css">
+  <script type="module" src="/js/app.js"></script>
+</head>
+<body>
+  <div id="boot" class="boot"><div class="spinner"></div></div>
+
+  <!-- Login -->
+  <section id="login-screen" class="login-screen" hidden>
+    <div class="login-card">
+      <div class="login-brand">
+        <img src="/img/logo.svg" alt="" width="56" height="56">
+        <h1>Smart Inventory Manager</h1>
+        <p>نظام إدارة المخزون والمستودعات</p>
+      </div>
+      <form id="login-form" novalidate>
+        <label class="field"><span class="lbl">اسم المستخدم</span><input name="username" autocomplete="username" required dir="ltr"></label>
+        <label class="field"><span class="lbl">كلمة المرور</span><input name="password" type="password" autocomplete="current-password" required dir="ltr"></label>
+        <p class="form-msg" id="login-msg" role="alert"></p>
+        <button class="btn btn-primary btn-block btn-lg" type="submit">تسجيل الدخول</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- App shell -->
+  <div id="app" class="shell" hidden>
+    <aside class="sidebar" id="sidebar">
+      <div class="brand"><img src="/img/logo.svg" alt="" width="34" height="34"><div><b>Smart Inventory</b><small id="company-name"></small></div></div>
+      <nav id="nav" aria-label="القائمة الرئيسية"></nav>
+    </aside>
+    <div class="sidebar-scrim" id="scrim"></div>
+    <div class="main">
+      <header class="topbar">
+        <button class="icon-btn only-mobile" id="menu-btn" aria-label="القائمة"></button>
+        <div class="global-search">
+          <input id="global-search" type="search" placeholder="ابحث عن منتج بالاسم أو SKU أو امسح الباركود…" aria-label="بحث سريع">
+        </div>
+        <div class="topbar-actions">
+          <a href="#/alerts" class="icon-btn bell" id="bell" aria-label="التنبيهات"><span class="bell-count" id="bell-count" hidden></span></a>
+          <div class="user-menu">
+            <button class="user-btn" id="user-btn"><span class="avatar" id="avatar"></span><span class="user-name"><b id="user-name"></b><small id="user-role"></small></span></button>
+            <div class="dropdown" id="user-dropdown" hidden>
+              <a href="#/account">حسابي وكلمة المرور</a>
+              <button id="logout-btn">تسجيل الخروج</button>
+            </div>
+          </div>
+        </div>
+      </header>
+      <main id="view" class="view" tabindex="-1"></main>
+    </div>
+  </div>
+
+  <div id="modals"></div>
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+</body>
+</html>

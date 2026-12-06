@@ -1,0 +1,24 @@
+# Coolify: choose "Docker Compose" build pack, or "Dockerfile" and add a persistent volume at /app/data
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    environment:
+      - PORT=3000
+      - HOST=0.0.0.0
+      - DB_PATH=/app/data/inventory.db
+      - SECURE_COOKIES=${SECURE_COOKIES:-1}
+      - TRUST_PROXY=${TRUST_PROXY:-1}
+      - ADMIN_USERNAME=${ADMIN_USERNAME:-admin}
+      - ADMIN_PASSWORD=${ADMIN_PASSWORD:-}
+    volumes:
+      - sim-data:/app/data
+    expose:
+      - "3000"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+volumes:
+  sim-data:

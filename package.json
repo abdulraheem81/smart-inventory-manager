@@ -1,0 +1,14 @@
+{
+  "name": "smart-inventory-manager",
+  "version": "1.0.0",
+  "description": "Smart Inventory Manager — نظام إدارة المخزون والمستودعات",
+  "main": "server/index.js",
+  "private": true,
+  "engines": { "node": ">=22.5" },
+  "scripts": {
+    "start": "node server/index.js",
+    "test": "node --test tests/api.test.js",
+    "seed": "node scripts/seed-demo.js"
+  },
+  "license": "UNLICENSED"
+}
