@@ -9,8 +9,7 @@ services:
       - DB_PATH=/app/data/inventory.db
       - SECURE_COOKIES=${SECURE_COOKIES:-1}
       - TRUST_PROXY=${TRUST_PROXY:-1}
-      - ADMIN_USERNAME=${ADMIN_USERNAME:-admin}
-      - ADMIN_PASSWORD=${ADMIN_PASSWORD:-}
+      - SETUP_TOKEN=${SETUP_TOKEN:-}
     volumes:
       - sim-data:/app/data
     expose:

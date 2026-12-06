@@ -29,6 +29,36 @@
     </div>
   </section>
 
+  <!-- First-run setup -->
+  <section id="setup-screen" class="login-screen" hidden>
+    <div class="login-card setup-card">
+      <div class="login-brand">
+        <img src="/img/logo.svg" alt="" width="56" height="56">
+        <h1>Smart Inventory Manager</h1>
+        <p>مرحباً بك! أنشئ حساب المدير وأدخل بيانات منشأتك للبدء</p>
+      </div>
+      <form id="setup-form" novalidate>
+        <div class="setup-step">بيانات المنشأة</div>
+        <div class="form-grid">
+          <label class="field span-2"><span class="lbl">اسم المنشأة<b class="req">*</b></span><input name="company_name" required maxlength="150" placeholder="مثال: مؤسسة النور التجارية"></label>
+          <label class="field"><span class="lbl">العملة<b class="req">*</b></span><input name="currency" required maxlength="10" value="ر.س" list="currencies"><datalist id="currencies"><option value="ر.س"><option value="د.إ"><option value="ر.ي"><option value="د.ك"><option value="ر.ق"><option value="ج.م"><option value="د.أ"><option value="$"></datalist></label>
+          <label class="field"><span class="lbl">اسم المستودع الرئيسي</span><input name="warehouse_name" maxlength="100" value="المستودع الرئيسي"></label>
+        </div>
+        <div class="setup-step">حساب المدير</div>
+        <div class="form-grid">
+          <label class="field span-2"><span class="lbl">الاسم الكامل<b class="req">*</b></span><input name="full_name" required maxlength="100" autocomplete="name"></label>
+          <label class="field span-2"><span class="lbl">اسم المستخدم<b class="req">*</b></span><input name="username" required maxlength="40" dir="ltr" autocomplete="username" placeholder="admin"><small class="hint">حروف لاتينية وأرقام و . _ - (3 أحرف على الأقل)</small></label>
+          <label class="field"><span class="lbl">كلمة المرور<b class="req">*</b></span><input name="password" type="password" required dir="ltr" autocomplete="new-password"></label>
+          <label class="field"><span class="lbl">تأكيد كلمة المرور<b class="req">*</b></span><input name="confirm" type="password" required dir="ltr" autocomplete="new-password"></label>
+          <small class="hint span-2">8 أحرف على الأقل وتحتوي على حروف وأرقام</small>
+          <label class="field span-2" id="setup-token-field" hidden><span class="lbl">رمز الإعداد<b class="req">*</b></span><input name="setup_token" dir="ltr" autocomplete="off"><small class="hint">الرمز المحدد في متغير SETUP_TOKEN على الخادم</small></label>
+        </div>
+        <p class="form-msg" id="setup-msg" role="alert"></p>
+        <button class="btn btn-primary btn-block btn-lg" type="submit">إنشاء الحساب والبدء</button>
+      </form>
+    </div>
+  </section>
+
   <!-- App shell -->
   <div id="app" class="shell" hidden>
     <aside class="sidebar" id="sidebar">

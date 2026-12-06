@@ -30,7 +30,6 @@ const fs = require('node:fs');
 const { Database } = require('./db');
 const { createApp } = require('./app');
 const auth = require('./auth');
-const { randomToken } = require('./util');
 const { createBackup, pruneBackups } = require('./routes/admin');
 
 loadEnvFile(path.join(__dirname, '..', '.env'));
@@ -77,21 +76,17 @@ process.on('SIGTERM', shutdown);
 
 function bootstrap(database) {
   const users = database.get('SELECT COUNT(*) n FROM users').n;
-  if (!users) {
+  if (!users && process.env.ADMIN_PASSWORD) {
+    // Unattended deployments may pre-create the admin; otherwise the first-run setup page asks for it.
     const username = process.env.ADMIN_USERNAME || 'admin';
-    const generated = !process.env.ADMIN_PASSWORD;
-    const password = process.env.ADMIN_PASSWORD || ('Sim-' + randomToken(9));
-    auth.createUser(database, { username, full_name: 'مدير النظام', password, role: 'admin', must_change_password: 1 });
+    auth.createUser(database, { username, full_name: 'مدير النظام', password: process.env.ADMIN_PASSWORD, role: 'admin', must_change_password: 1 });
+    console.log(`تم إنشاء حساب المدير "${username}" من متغير ADMIN_PASSWORD (سيُطلب تغيير كلمة المرور عند أول دخول).`);
+  } else if (!users) {
     console.log('══════════════════════════════════════════════');
-    console.log(' تم إنشاء حساب مدير النظام الأول');
-    console.log(`   اسم المستخدم: ${username}`);
-    console.log(`   كلمة المرور : ${generated ? password : '(من متغير ADMIN_PASSWORD)'}`);
-    console.log(' سيُطلب منك تغيير كلمة المرور عند أول دخول.');
+    console.log(' تثبيت جديد: افتح النظام في المتصفح لإنشاء حساب المدير');
+    console.log(' واختيار اسم المستخدم وكلمة المرور.');
+    if (process.env.SETUP_TOKEN) console.log(' (صفحة الإعداد محمية برمز SETUP_TOKEN)');
     console.log('══════════════════════════════════════════════');
-    if (generated) {
-      const f = path.join(path.dirname(DB_PATH), 'INITIAL_ADMIN_PASSWORD.txt');
-      fs.writeFileSync(f, `username: ${username}\npassword: ${password}\n(احذف هذا الملف بعد تغيير كلمة المرور)\n`, { mode: 0o600 });
-    }
   }
   if (!database.get('SELECT COUNT(*) n FROM warehouses').n) {
     database.run("INSERT INTO warehouses(code, name, location) VALUES ('MAIN', 'المستودع الرئيسي', '')");

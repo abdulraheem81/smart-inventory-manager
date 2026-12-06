@@ -38,10 +38,14 @@ async function boot() {
   on('unauthorized', () => showLogin('انتهت الجلسة، يرجى تسجيل الدخول مجدداً'));
   on('mustChangePassword', () => forcePasswordChange());
   $('#login-form').addEventListener('submit', onLogin);
+  $('#setup-form').addEventListener('submit', onSetup);
   try {
     const me = await api.get('/api/auth/me');
     startSession(me);
-  } catch { showLogin(); }
+  } catch {
+    const st = await api.get('/api/setup/status').catch(() => ({ needs_setup: false }));
+    if (st.needs_setup) showSetup(st); else showLogin();
+  }
   $('#boot').remove();
 }
 
@@ -52,6 +56,38 @@ function showLogin(msg = '') {
   $('#login-screen').hidden = false;
   $('#login-msg').textContent = msg;
   $('#login-form [name=username]').focus();
+}
+
+function showSetup(st) {
+  $('#app').hidden = true; $('#login-screen').hidden = true;
+  $('#setup-screen').hidden = false;
+  $('#setup-token-field').hidden = !st.token_required;
+  $('#setup-form [name=company_name]').focus();
+}
+
+async function onSetup(e) {
+  e.preventDefault();
+  const f = e.target; const btn = f.querySelector('button[type=submit]');
+  const msg = $('#setup-msg'); msg.textContent = '';
+  const d = formData(f);
+  if (d.password !== d.confirm) { msg.textContent = 'كلمتا المرور غير متطابقتين'; f.confirm.focus(); return; }
+  delete d.confirm;
+  await busy(btn, async () => {
+    try {
+      const res = await api.post('/api/setup', d);
+      setCsrf(res.csrf);
+      const me = await api.get('/api/auth/me');
+      f.reset();
+      $('#setup-screen').hidden = true;
+      location.hash = '#/dashboard';
+      startSession(me);
+      toast('تم إعداد النظام بنجاح. مرحباً بك!');
+    } catch (err) {
+      fieldErrors(f, err);
+      msg.textContent = err.message;
+      if (err.status === 409) setTimeout(() => { $('#setup-screen').hidden = true; showLogin(err.message); }, 1500);
+    }
+  });
 }
 
 async function onLogin(e) {

@@ -8,6 +8,8 @@ const { REQUIRED_TABLES } = require('../db');
 const { verifyLedger } = require('../inventory');
 
 const USERNAME = /^[A-Za-z0-9._-]{3,40}$/;
+const crypto = require('node:crypto');
+const tokenMatches = (a, b) => { const x = Buffer.from(String(a)); const y = Buffer.from(String(b)); return x.length === y.length && crypto.timingSafeEqual(x, y); };
 
 /* ---------- Backups ---------- */
 function backupDir(db) { return path.join(path.dirname(db.file), 'backups'); }
@@ -70,6 +72,40 @@ function restoreFrom(db, sourceFile) {
 }
 
 function register(r) {
+  /* ---------- First-run setup (only while no user exists) ---------- */
+  r.get('/api/setup/status', { public: true }, ({ db }) => ({
+    needs_setup: db.get('SELECT COUNT(*) n FROM users').n === 0,
+    token_required: !!process.env.SETUP_TOKEN,
+  }));
+  r.post('/api/setup', { public: true, rateLimit: 'login' }, (ctx) => {
+    const { db } = ctx;
+    const v = validate(ctx.body, {
+      company_name: { type: 'string', required: true, maxLen: 150, label: 'اسم المنشأة' },
+      currency: { type: 'string', required: true, maxLen: 10, label: 'العملة' },
+      full_name: { type: 'string', required: true, maxLen: 100, label: 'الاسم الكامل' },
+      username: { type: 'string', required: true, pattern: USERNAME, patternMsg: 'اسم المستخدم: 3-40 حرفاً لاتينياً أو أرقام أو . _ -', label: 'اسم المستخدم' },
+      password: { type: 'string', required: true, label: 'كلمة المرور' },
+      warehouse_name: { type: 'string', maxLen: 100, label: 'اسم المستودع الرئيسي' },
+      setup_token: { type: 'string', maxLen: 200 },
+    });
+    if (process.env.SETUP_TOKEN && !tokenMatches(v.setup_token || '', process.env.SETUP_TOKEN)) throw bad('رمز الإعداد غير صحيح', { setup_token: 'رمز الإعداد غير صحيح' });
+    const err = passwordPolicy(v.password); if (err) throw bad(err, { password: err });
+    db.tx(() => {
+      if (db.get('SELECT COUNT(*) n FROM users').n > 0) throw conflict('تم إعداد النظام مسبقاً. سجّل الدخول بحساب المدير');
+      auth.createUser(db, { username: v.username, full_name: v.full_name, password: v.password, role: 'admin', must_change_password: 0 });
+      for (const [k, val] of [['company_name', v.company_name], ['currency', v.currency]]) db.run('INSERT OR REPLACE INTO settings(key, value) VALUES (?, ?)', k, val);
+      if (v.warehouse_name) {
+        const w = db.get('SELECT id FROM warehouses ORDER BY id LIMIT 1');
+        if (w && !db.get('SELECT 1 FROM warehouses WHERE name = ? AND id <> ?', v.warehouse_name, w.id)) db.run('UPDATE warehouses SET name = ? WHERE id = ?', v.warehouse_name, w.id);
+      }
+    });
+    const user = db.get('SELECT * FROM users WHERE username = ?', v.username);
+    auth.audit(db, { user, ip: ctx.ip }, 'setup', 'user', user.id, { company_name: v.company_name });
+    const s = auth.login(db, { username: v.username, password: v.password, ip: ctx.ip, userAgent: ctx.req.headers['user-agent'] });
+    ctx.setCookie('sim_session', s.token, { expires: s.expires });
+    return { user: s.user, csrf: s.csrf };
+  });
+
   /* ---------- Auth ---------- */
   r.post('/api/auth/login', { public: true, rateLimit: 'login' }, (ctx) => {
     const v = validate(ctx.body, {

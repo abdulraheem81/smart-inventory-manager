@@ -371,3 +371,61 @@ test('backup & restore', async (t) => {
   const good = await fetch(env.base + '/api/backups/upload-restore', { method: 'POST', headers: { cookie: c2.cookie, 'x-csrf-token': c2.csrf, 'Content-Type': 'application/octet-stream' }, body: dl.body });
   assert.equal(good.status, 200);
 });
+
+test('first-run setup: manager chooses username & password', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sim-setup-'));
+  const db = new Database(path.join(dir, 'test.db'));
+  db.run("INSERT INTO warehouses(code, name) VALUES ('MAIN','المستودع الرئيسي')");
+  const { server } = createApp({ db, logger: silent, loginLimit: 1000, apiLimit: 100000 });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  t.after(() => new Promise((r) => server.close(() => { db.close(); fs.rmSync(dir, { recursive: true, force: true }); r(); })));
+  const post = (body) => fetch(base + '/api/setup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const good = { company_name: 'شركة الاختبار', currency: 'ر.ي', full_name: 'أحمد', username: 'ahmed', password: 'Strong123', warehouse_name: 'مستودع صنعاء' };
+
+  await t.test('status reports setup needed', async () => {
+    assert.equal((await (await fetch(base + '/api/setup/status')).json()).needs_setup, true);
+  });
+  await t.test('validation: weak password and bad username rejected', async () => {
+    assert.equal((await post({ ...good, password: '123' })).status, 400);
+    assert.equal((await post({ ...good, username: 'a b' })).status, 400);
+    assert.equal(db.get('SELECT COUNT(*) n FROM users').n, 0);
+  });
+  await t.test('concurrent setup creates exactly one admin', async () => {
+    const res = await Promise.all([post(good), post({ ...good, username: 'intruder' }), post({ ...good, username: 'other' })]);
+    assert.equal(res.filter((r) => r.status === 200).length, 1);
+    assert.equal(res.filter((r) => r.status === 409).length, 2);
+    assert.equal(db.get('SELECT COUNT(*) n FROM users').n, 1);
+  });
+  await t.test('setup applied: admin role, company, currency, warehouse; no forced password change', async () => {
+    const u = db.get('SELECT * FROM users');
+    assert.equal(u.role, 'admin'); assert.equal(u.must_change_password, 0);
+    assert.equal(db.setting('company_name'), 'شركة الاختبار');
+    assert.equal(db.setting('currency'), 'ر.ي');
+    assert.equal(db.get('SELECT name FROM warehouses WHERE id = 1').name, 'مستودع صنعاء');
+  });
+  await t.test('chosen credentials log in; setup is closed afterwards', async () => {
+    const winner = db.get('SELECT username FROM users').username;
+    const c = await login(base, winner, 'Strong123');
+    assert.equal(c.status, 200);
+    assert.equal((await c.get('/api/products')).status, 200);
+    assert.equal((await (await fetch(base + '/api/setup/status')).json()).needs_setup, false);
+    assert.equal((await post({ ...good, username: 'late' })).status, 409);
+  });
+});
+
+test('setup token protects first-run setup when configured', async (t) => {
+  process.env.SETUP_TOKEN = 'secret-token-1';
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sim-setup2-'));
+  const db = new Database(path.join(dir, 'test.db'));
+  const { server } = createApp({ db, logger: silent, loginLimit: 1000, apiLimit: 100000 });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  t.after(() => new Promise((r) => { delete process.env.SETUP_TOKEN; server.close(() => { db.close(); fs.rmSync(dir, { recursive: true, force: true }); r(); }); }));
+  const post = (body) => fetch(base + '/api/setup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const good = { company_name: 'X', currency: '$', full_name: 'Y', username: 'boss', password: 'Strong123' };
+  assert.equal((await (await fetch(base + '/api/setup/status')).json()).token_required, true);
+  assert.equal((await post(good)).status, 400);
+  assert.equal((await post({ ...good, setup_token: 'wrong' })).status, 400);
+  assert.equal((await post({ ...good, setup_token: 'secret-token-1' })).status, 200);
+});
